@@ -18,6 +18,10 @@ namespace {
 constexpr auto kDoubleClickInterval = std::chrono::milliseconds(500);
 constexpr int kDoubleClickMaxDistance = 8;
 constexpr int kMaxClickState = 3;
+// Remote scroll deltas arrive in discrete wheel notches. Match the standard
+// 3 lines per notch used by Windows/Linux instead of 1 line per notch.
+constexpr int kMacScrollLinesPerNotch = 3;
+constexpr int kMaxMacScrollNotches = 40;
 
 bool IsWithinClickDistance(int x1, int y1, int x2, int y2) {
   return std::abs(x1 - x2) <= kDoubleClickMaxDistance &&
@@ -229,14 +233,34 @@ int PlatformMouseController::SendMouseCommand(RemoteAction remote_action,
                                             kCGMouseButtonCenter);
       SetClickState(mouse_event, click_state);
       break;
-    case MouseFlag::wheel_vertical:
+    case MouseFlag::wheel_vertical: {
+      if (remote_action.m.s == 0) {
+        return 0;
+      }
+      const int32_t notches = std::clamp(
+          remote_action.m.s, -kMaxMacScrollNotches, kMaxMacScrollNotches);
+      const int32_t lines = notches * kMacScrollLinesPerNotch;
       mouse_event = CGEventCreateScrollWheelEvent(NULL, kCGScrollEventUnitLine,
-                                                  2, remote_action.m.s, 0);
+                                                  2, lines, 0);
+      if (mouse_event && !mouse.relative) {
+        CGEventSetLocation(mouse_event, mouse_point);
+      }
       break;
-    case MouseFlag::wheel_horizontal:
+    }
+    case MouseFlag::wheel_horizontal: {
+      if (remote_action.m.s == 0) {
+        return 0;
+      }
+      const int32_t notches = std::clamp(
+          remote_action.m.s, -kMaxMacScrollNotches, kMaxMacScrollNotches);
+      const int32_t lines = notches * kMacScrollLinesPerNotch;
       mouse_event = CGEventCreateScrollWheelEvent(NULL, kCGScrollEventUnitLine,
-                                                  2, 0, remote_action.m.s);
+                                                  2, 0, lines);
+      if (mouse_event && !mouse.relative) {
+        CGEventSetLocation(mouse_event, mouse_point);
+      }
       break;
+    }
     default:
       if (left_dragging_) {
         mouse_type = kCGEventLeftMouseDragged;

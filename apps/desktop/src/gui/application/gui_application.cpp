@@ -6242,9 +6242,6 @@ void GuiApplication::SendScrollInput(float delta_x, float delta_y, float x,
 void GuiApplication::SendKeyInput(const std::string& text, bool pressed,
                                   bool control, bool alt, bool shift,
                                   bool meta) {
-  (void)control;
-  (void)alt;
-  (void)meta;
   auto props = FindRemoteSession(controlled_remote_id_);
   if (!props || !props->peer_ || !props->control_mouse_ ||
       props->connection_status_.load() != MiniRtcConnectionStatus::MiniRtcConnectionConnected) {
@@ -6260,7 +6257,7 @@ void GuiApplication::SendKeyInput(const std::string& text, bool pressed,
 
   const int virtual_key = SlintKeyToWindowsVk(text);
   if (virtual_key >= 0) {
-    keyboard_.SendWindowKey(virtual_key, pressed, shift);
+    keyboard_.SendWindowKey(virtual_key, pressed, control, alt, shift, meta);
   }
 }
 

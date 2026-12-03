@@ -63,9 +63,25 @@ inline bool LookupWindowsKeyMetadataFromVk(int key_code,
       *scan_code_out = 0x35;
       *extended_out = true;
       return true;
+    case 0xA0:  // Left Shift
+      *scan_code_out = 0x2A;
+      *extended_out = false;
+      return true;
+    case 0xA1:  // Right Shift
+      *scan_code_out = 0x36;
+      *extended_out = false;
+      return true;
+    case 0xA2:  // Left Ctrl
+      *scan_code_out = 0x1D;
+      *extended_out = false;
+      return true;
     case 0xA3:  // Right Ctrl
       *scan_code_out = 0x1D;
       *extended_out = true;
+      return true;
+    case 0xA4:  // Left Alt
+      *scan_code_out = 0x38;
+      *extended_out = false;
       return true;
     case 0xA5:  // Right Alt
       *scan_code_out = 0x38;

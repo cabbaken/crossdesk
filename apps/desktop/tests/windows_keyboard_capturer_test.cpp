@@ -230,6 +230,26 @@ int main() {
     });
     Run(key);
     ++scenarios;
+
+    mock::Reset(key, "focus lost without key event releases captured modifier");
+    mock::steps.push_back([=](MSG& message) {
+      mock::Event(key, true, mock::stream, true);
+      mock::foreground = mock::local;
+      message.message = WM_TIMER;
+      message.wParam = 1;
+    });
+    Run(key);
+    ++scenarios;
+
+    mock::Reset(key, "inherited modifier released off-hook reconciled on timer");
+    mock::windows_down[key] = true;
+    mock::steps.push_back([=](MSG& message) {
+      mock::windows_down[key] = false;
+      message.message = WM_TIMER;
+      message.wParam = 1;
+    });
+    Run(key);
+    ++scenarios;
   }
   std::cout << scenarios << " keyboard capture scenarios: "
             << (mock::ok ? "PASS" : "FAIL") << '\n';

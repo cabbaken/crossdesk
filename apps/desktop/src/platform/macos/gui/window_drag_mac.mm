@@ -10,6 +10,7 @@
 #import <objc/runtime.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <memory>
@@ -597,6 +598,70 @@ float StreamWindowVideoTransitionInset(void* opaque_view, float width, float hei
 bool IsStreamWindowActive(void *opaque_slint_view) {
   NSView *view = (__bridge NSView *)opaque_slint_view;
   return [NSApp isActive] && view.window.isKeyWindow;
+}
+
+namespace {
+
+std::atomic<bool> g_mac_app_active{false};
+std::atomic<void*> g_mac_key_window{nullptr};
+bool g_mac_focus_observers_installed = false;
+
+void EnsureMacKeyboardFocusObserversInstalled() {
+  if (g_mac_focus_observers_installed) return;
+  g_mac_focus_observers_installed = true;
+  NSNotificationCenter* center = NSNotificationCenter.defaultCenter;
+  [center addObserverForName:NSApplicationDidBecomeActiveNotification
+                      object:NSApp
+                       queue:nil
+                  usingBlock:^(NSNotification*) {
+                    g_mac_app_active.store(true, std::memory_order_release);
+                  }];
+  [center addObserverForName:NSApplicationDidResignActiveNotification
+                      object:NSApp
+                       queue:nil
+                  usingBlock:^(NSNotification*) {
+                    g_mac_app_active.store(false, std::memory_order_release);
+                  }];
+  [center addObserverForName:NSWindowDidBecomeKeyNotification
+                      object:nil
+                       queue:nil
+                  usingBlock:^(NSNotification* note) {
+                    g_mac_key_window.store((__bridge void*)note.object,
+                                           std::memory_order_release);
+                  }];
+  auto clear_window = ^(NSNotification* note) {
+    void* expected = (__bridge void*)note.object;
+    g_mac_key_window.compare_exchange_strong(expected, nullptr,
+                                             std::memory_order_release,
+                                             std::memory_order_relaxed);
+  };
+  [center addObserverForName:NSWindowDidResignKeyNotification
+                      object:nil
+                       queue:nil
+                  usingBlock:clear_window];
+  [center addObserverForName:NSWindowWillCloseNotification
+                      object:nil
+                       queue:nil
+                  usingBlock:clear_window];
+}
+
+}  // namespace
+
+void* BeginMacKeyboardCaptureFocusTracking() {
+  @autoreleasepool {
+    EnsureMacKeyboardFocusObserversInstalled();
+    const bool active = [NSApp isActive] ? true : false;
+    void* key_window = (__bridge void*)[NSApp keyWindow];
+    g_mac_app_active.store(active, std::memory_order_release);
+    g_mac_key_window.store(key_window, std::memory_order_release);
+    return active ? key_window : nullptr;
+  }
+}
+
+bool IsMacKeyboardCaptureWindowActive(void* window) {
+  return window != nullptr &&
+         g_mac_app_active.load(std::memory_order_acquire) &&
+         g_mac_key_window.load(std::memory_order_acquire) == window;
 }
 
 std::uint64_t StreamWindowActivationOrder(void* opaque_view) {

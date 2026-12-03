@@ -16,6 +16,15 @@ inline constexpr uint32_t kMacInjectedModifierControl = 1u << 1;
 inline constexpr uint32_t kMacInjectedModifierOption = 1u << 2;
 inline constexpr uint32_t kMacInjectedModifierCommand = 1u << 3;
 
+inline constexpr uint32_t kMacInjectedModifierLeftShift = 1u << 8;
+inline constexpr uint32_t kMacInjectedModifierRightShift = 1u << 9;
+inline constexpr uint32_t kMacInjectedModifierLeftControl = 1u << 10;
+inline constexpr uint32_t kMacInjectedModifierRightControl = 1u << 11;
+inline constexpr uint32_t kMacInjectedModifierLeftOption = 1u << 12;
+inline constexpr uint32_t kMacInjectedModifierRightOption = 1u << 13;
+inline constexpr uint32_t kMacInjectedModifierLeftCommand = 1u << 14;
+inline constexpr uint32_t kMacInjectedModifierRightCommand = 1u << 15;
+
 class MacKeyboardModifierState {
  public:
   uint32_t Update(int key_code, bool is_down) {
@@ -40,6 +49,19 @@ class MacKeyboardModifierState {
     if (left_command_down_ || right_command_down_) {
       result |= kMacInjectedModifierCommand;
     }
+    return result;
+  }
+
+  uint32_t side_flags() const {
+    uint32_t result = 0;
+    if (left_shift_down_) result |= kMacInjectedModifierLeftShift;
+    if (right_shift_down_) result |= kMacInjectedModifierRightShift;
+    if (left_control_down_) result |= kMacInjectedModifierLeftControl;
+    if (right_control_down_) result |= kMacInjectedModifierRightControl;
+    if (left_option_down_) result |= kMacInjectedModifierLeftOption;
+    if (right_option_down_) result |= kMacInjectedModifierRightOption;
+    if (left_command_down_) result |= kMacInjectedModifierLeftCommand;
+    if (right_command_down_) result |= kMacInjectedModifierRightCommand;
     return result;
   }
 

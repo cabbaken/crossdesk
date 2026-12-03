@@ -25,6 +25,8 @@ int main() {
   ok &= ExpectEqual("initial flags", state.flags(), 0);
   ok &= ExpectEqual("left shift down", state.Update(0xA0, true),
                     crossdesk::kMacInjectedModifierShift);
+  ok &= ExpectEqual("left shift side flag", state.side_flags(),
+                    crossdesk::kMacInjectedModifierLeftShift);
   ok &= ExpectEqual("shifted semicolon keeps shift", state.Update(0xBA, true),
                     crossdesk::kMacInjectedModifierShift);
   ok &= ExpectEqual("semicolon up keeps shift", state.Update(0xBA, false),
@@ -32,10 +34,16 @@ int main() {
   ok &=
       ExpectEqual("right shift down while left held", state.Update(0xA1, true),
                   crossdesk::kMacInjectedModifierShift);
+  ok &= ExpectEqual("both shift side flags", state.side_flags(),
+                    crossdesk::kMacInjectedModifierLeftShift |
+                        crossdesk::kMacInjectedModifierRightShift);
   ok &= ExpectEqual("left shift up while right held", state.Update(0xA0, false),
                     crossdesk::kMacInjectedModifierShift);
+  ok &= ExpectEqual("right shift side flag remains", state.side_flags(),
+                    crossdesk::kMacInjectedModifierRightShift);
   ok &=
       ExpectEqual("right shift up clears shift", state.Update(0xA1, false), 0);
+  ok &= ExpectEqual("shift side flags cleared", state.side_flags(), 0);
 
   ok &= ExpectEqual("left control down", state.Update(0xA2, true),
                     crossdesk::kMacInjectedModifierControl);

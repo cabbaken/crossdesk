@@ -158,6 +158,19 @@ void PlatformKeyboardCapturer::ForwardLocalModifiers() {
   }
 }
 
+void PlatformKeyboardCapturer::ReconcileLocalModifiers() {
+  for (const int code : {VK_LSHIFT, VK_RSHIFT, VK_LCONTROL, VK_RCONTROL,
+                         VK_LMENU, VK_RMENU, VK_LWIN, VK_RWIN}) {
+    if (!local_keys_down_[code]) continue;
+    if ((GetAsyncKeyState(code) & 0x8000) != 0) continue;
+    local_keys_down_[code] = false;
+    const auto captured = captured_keys_[code];
+    if (captured.key_code) {
+      ForwardKey(code, false, captured.scan_code, captured.extended);
+    }
+  }
+}
+
 void PlatformKeyboardCapturer::ReleaseCapturedKeys() {
   for (const bool modifiers : {false, true}) {
     for (const auto key : captured_keys_) {
@@ -277,6 +290,14 @@ void PlatformKeyboardCapturer::CaptureThreadMain() {
     last_hook_pump_tick_.store(GetTickCount64());
     if (message.message == WM_TIMER && message.wParam == timer) {
       if (!RenewKeyboardHook()) break;
+      // Focus can leave the stream window (for example via UAC, Win+L,
+      // Ctrl+Alt+Del, or clicking another window) without delivering a key
+      // edge to this hook. Release any captured chord and reconcile inherited
+      // modifiers whose physical release occurred elsewhere.
+      if (GetForegroundWindow() != capture_window_) {
+        ReleaseCapturedKeys();
+      }
+      ReconcileLocalModifiers();
       continue;
     }
     TranslateMessage(&message);
@@ -329,8 +350,14 @@ bool PlatformKeyboardCapturer::HandleKeyboardInput(
   }
   int key_code = static_cast<int>(keyboard.vkCode);
   if (key_code == VK_SHIFT || key_code == VK_CONTROL || key_code == VK_MENU) {
-    const UINT normalized =
+    UINT normalized =
         MapVirtualKeyW(mapped_scan_code, MAPVK_VSC_TO_VK_EX);
+    if (normalized == 0 && key_code == VK_SHIFT && extended) {
+      // WH_KEYBOARD_LL can set LLKHF_EXTENDED on Right Shift (0x36), which
+      // causes MAPVK_VSC_TO_VK_EX(0xE036) to fail.
+      normalized =
+          MapVirtualKeyW(keyboard.scanCode & 0xFF, MAPVK_VSC_TO_VK_EX);
+    }
     if (normalized != 0) {
       key_code = static_cast<int>(normalized);
     }
@@ -363,21 +390,38 @@ bool PlatformKeyboardCapturer::HandleKeyboardInput(
 // Apply remote keyboard commands to the local machine.
 int PlatformKeyboardCapturer::SendKeyboardCommand(int key_code, bool is_down,
                                           uint32_t scan_code, bool extended) {
-  if (scan_code == 0) {
-    // Some layouts omit the E0 prefix for navigation keys in MapVirtualKey.
-    // Preserve explicit metadata, including non-extended numpad navigation.
-    LookupWindowsKeyMetadataFromVk(key_code, &scan_code, &extended);
-  }
   INPUT input = {0};
   input.type = INPUT_KEYBOARD;
   input.ki.dwExtraInfo =
       static_cast<ULONG_PTR>(kInjectedKeyboardInputMarker);
 
   const bool prefer_vk = PreferSideSpecificVkInjection(key_code);
-  const UINT resolved_scan_code =
-      scan_code != 0
-          ? static_cast<UINT>(scan_code & 0xFF) | (extended ? 0xE000u : 0u)
-          : MapVirtualKeyW(static_cast<UINT>(key_code), MAPVK_VK_TO_VSC_EX);
+  UINT resolved_scan_code = 0;
+  if (prefer_vk) {
+    // Always derive canonical scan/extended metadata from the side-specific
+    // modifier VK so key-down and key-up never disagree on KEYEVENTF_EXTENDEDKEY
+    // (for example VK_RSHIFT reported with LLKHF_EXTENDED vs release without it).
+    uint32_t canonical_scan = 0;
+    bool canonical_extended = false;
+    if (LookupWindowsKeyMetadataFromVk(key_code, &canonical_scan,
+                                       &canonical_extended)) {
+      resolved_scan_code = static_cast<UINT>(canonical_scan & 0xFF) |
+                           (canonical_extended ? 0xE000u : 0u);
+    } else {
+      resolved_scan_code =
+          MapVirtualKeyW(static_cast<UINT>(key_code), MAPVK_VK_TO_VSC_EX);
+    }
+  } else {
+    if (scan_code == 0) {
+      // Some layouts omit the E0 prefix for navigation keys in MapVirtualKey.
+      // Preserve explicit metadata, including non-extended numpad navigation.
+      LookupWindowsKeyMetadataFromVk(key_code, &scan_code, &extended);
+    }
+    resolved_scan_code =
+        scan_code != 0
+            ? static_cast<UINT>(scan_code & 0xFF) | (extended ? 0xE000u : 0u)
+            : MapVirtualKeyW(static_cast<UINT>(key_code), MAPVK_VK_TO_VSC_EX);
+  }
 
   if (scan_code != 0 && !prefer_vk) {
     input.ki.wVk = 0;

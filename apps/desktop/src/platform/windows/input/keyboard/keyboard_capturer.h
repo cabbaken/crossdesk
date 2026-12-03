@@ -45,6 +45,7 @@ class PlatformKeyboardCapturer final : public KeyboardCapturer {
   void RemoveKeyboardHook();
   void SnapshotLocalKeys();
   void ForwardLocalModifiers();
+  void ReconcileLocalModifiers();
   void ReleaseCapturedKeys();
   void ForwardKey(int code, bool down, uint32_t scan_code, bool extended);
   bool HandleKeyboardInput(WPARAM message, const KBDLLHOOKSTRUCT& keyboard,

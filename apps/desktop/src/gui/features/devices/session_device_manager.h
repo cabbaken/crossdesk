@@ -157,6 +157,9 @@ private:
 #if defined(_WIN32) || defined(__OHOS__)
   std::chrono::steady_clock::time_point next_keyboard_capture_retry_{};
 #endif
+#ifdef __APPLE__
+  std::atomic<void*> mac_capture_window_{nullptr};
+#endif
 #ifdef _WIN32
   std::mutex service_mouse_mutex_;
   unsigned service_mouse_buttons_ = 0;

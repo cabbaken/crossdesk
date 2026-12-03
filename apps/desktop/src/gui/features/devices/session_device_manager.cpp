@@ -17,6 +17,9 @@
 #include "rd_log.h"
 #include "runtime/gui_runtime.h"
 #include "speaker_capturer_factory.h"
+#ifdef __APPLE__
+#include "platform/window_drag.h"
+#endif
 #if defined(__linux__) && !defined(__OHOS__)
 #include "platform/linux/screen_capturer/screen_capturer_linux.h"
 #endif
@@ -582,6 +585,21 @@ int SessionDeviceManager::StartKeyboardCapturer() {
   keyboard_capturer_->SetLocalFullscreenCallback([](void* context) {
     static_cast<SessionDeviceManager*>(context)->RequestFullscreenToggle();
   });
+#ifdef __APPLE__
+  void* capture_window = BeginMacKeyboardCaptureFocusTracking();
+  if (!capture_window) {
+    // Retry on the next UI tick once AppKit reports an active key window
+    // instead of latching into the Slint window-event fallback.
+    return -1;
+  }
+  mac_capture_window_.store(capture_window, std::memory_order_release);
+  keyboard_capturer_->SetLocalCaptureActiveCallback([](void* context) {
+    auto* devices = static_cast<SessionDeviceManager*>(context);
+    void* window =
+        devices->mac_capture_window_.load(std::memory_order_acquire);
+    return window != nullptr && IsMacKeyboardCaptureWindowActive(window);
+  });
+#endif
   const int hook_ret = keyboard_capturer_->Hook(
       [](int key_code, bool is_down, uint32_t scan_code, bool extended,
          void *user_ptr) {
@@ -610,6 +628,9 @@ int SessionDeviceManager::StartKeyboardCapturer() {
 
 int SessionDeviceManager::StopKeyboardCapturer() {
   owner_.keyboard_capturer_is_started_ = false;
+#ifdef __APPLE__
+  mac_capture_window_.store(nullptr, std::memory_order_release);
+#endif
   if (keyboard_capturer_) keyboard_capturer_->Unhook();
   // A shortcut queued by the previous window must not toggle its successor.
   fullscreen_toggles_.store(0);
@@ -885,8 +906,8 @@ void SessionDeviceManager::UpdateInteractions(bool window_shortcut_in_progress) 
     if (owner_.keyboard_capturer_is_started_ || window_shortcut_in_progress)
       owner_.keyboard_.SendHeartbeat(false);
   } else if (owner_.keyboard_capturer_is_started_) {
-    owner_.keyboard_.ForceReleasePressedKeys();
     StopKeyboardCapturer();
+    owner_.keyboard_.ForceReleasePressedKeys();
   }
 
   owner_.keyboard_.CheckRemoteTimeouts();

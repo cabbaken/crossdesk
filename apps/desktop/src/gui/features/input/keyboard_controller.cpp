@@ -43,8 +43,12 @@ int NormalizeWindowsModifierVk(int key_code, uint32_t scan_code,
   if (extended) {
     scan_code_with_prefix |= 0xE000;
   }
-  const UINT normalized_vk =
+  UINT normalized_vk =
       MapVirtualKeyW(scan_code_with_prefix, MAPVK_VSC_TO_VK_EX);
+  if (normalized_vk == 0 && key_code == 0x10 && extended) {
+    normalized_vk =
+        MapVirtualKeyW(static_cast<UINT>(scan_code & 0xFF), MAPVK_VSC_TO_VK_EX);
+  }
   return normalized_vk != 0 ? static_cast<int>(normalized_vk) : key_code;
 #else
   (void)scan_code;
@@ -118,8 +122,12 @@ void KeyboardController::ForceReleasePressedKeys() {
     pressed_keys.swap(pressed_keys_);
   }
 
-  for (const auto& [_, key] : pressed_keys) {
-    SendKeyCommand(key.key_code, false, key.scan_code, key.extended);
+  for (const bool modifiers : {false, true}) {
+    for (const auto& [_, key] : pressed_keys) {
+      if (IsKeyboardModifier(key.key_code) == modifiers) {
+        SendKeyCommand(key.key_code, false, key.scan_code, key.extended);
+      }
+    }
   }
   SendHeartbeat(true);
 }
@@ -174,7 +182,39 @@ WindowShiftState::Held KeyboardController::HeldShift() {
           pressed_keys_.count(WindowShiftState::kRight) != 0};
 }
 
-void KeyboardController::SendWindowKey(int key_code, bool is_down, bool shift) {
+void KeyboardController::SendWindowKey(int key_code, bool is_down, bool control,
+                                       bool alt, bool shift, bool meta) {
+#ifdef __APPLE__
+  // Slint reports Command as control and Control as meta on macOS.
+  const bool ctrl_held = meta;
+  const bool win_held = control;
+#else
+  const bool ctrl_held = control;
+  const bool win_held = meta;
+#endif
+  const bool alt_held = alt;
+
+  std::vector<KeyboardKey> stale_modifiers;
+  {
+    std::lock_guard lock(pressed_keys_mutex_);
+    auto collect_stale = [&](bool held, std::initializer_list<int> vks) {
+      if (held) return;
+      for (const int vk : vks) {
+        if (key_code == vk) continue;
+        const auto it = pressed_keys_.find(vk);
+        if (it != pressed_keys_.end()) {
+          stale_modifiers.push_back(it->second);
+        }
+      }
+    };
+    collect_stale(ctrl_held, {0x11, 0xA2, 0xA3});
+    collect_stale(alt_held, {0x12, 0xA4, 0xA5});
+    collect_stale(win_held, {0x5B, 0x5C});
+  }
+  for (const auto& key : stale_modifiers) {
+    SendKeyCommand(key.key_code, false, key.scan_code, key.extended);
+  }
+
   window_shift_.Forward(key_code, is_down, shift, HeldShift(),
                         [this](int key, bool down) { SendKeyCommand(key, down); });
 }

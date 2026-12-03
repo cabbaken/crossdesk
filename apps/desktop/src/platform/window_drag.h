@@ -51,6 +51,12 @@ float StreamWindowVideoTransitionInset(void* view, float content_width, float co
 // Returns whether the configured stream window is currently the active AppKit
 // key window.
 bool IsStreamWindowActive(void* slint_view);
+// Captures the currently active key NSWindow (must be called on the main
+// thread) and installs AppKit focus observers if not already registered.
+void* BeginMacKeyboardCaptureFocusTracking();
+// Lock-free check safe from the CGEventTap callback: returns whether the
+// application is still active and |window| is still the key window.
+bool IsMacKeyboardCaptureWindowActive(void* window);
 // Zero until the window first becomes key. Newer activations have larger values.
 std::uint64_t StreamWindowActivationOrder(void* slint_view);
 // Moves the system pointer to a control in the stream view (backing pixels).

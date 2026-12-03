@@ -25,7 +25,8 @@ public:
 
   int SendKeyCommand(int key_code, bool is_down, uint32_t scan_code = 0,
                      bool extended = false);
-  void SendWindowKey(int key_code, bool is_down, bool shift);
+  void SendWindowKey(int key_code, bool is_down, bool control, bool alt,
+                     bool shift, bool meta);
   void SyncPointerShift(bool shift);
   void ReleaseInferredWindowShift();
   void ForceReleasePressedKeys();

@@ -860,14 +860,28 @@ InputInjectionResult InjectKeyboardInput(
   input.ki.dwExtraInfo = static_cast<ULONG_PTR>(
       crossdesk::kInjectedKeyboardInputMarker);
 
-  if (scan_code == 0) {
-    crossdesk::LookupWindowsKeyMetadataFromVk(key_code, &scan_code, &extended);
-  }
   const bool prefer_vk = PreferSideSpecificVkInjection(key_code);
-  const UINT resolved_scan_code =
-      scan_code != 0
-          ? static_cast<UINT>(scan_code & 0xFF) | (extended ? 0xE000u : 0u)
-          : MapVirtualKeyW(static_cast<UINT>(key_code), MAPVK_VK_TO_VSC_EX);
+  UINT resolved_scan_code = 0;
+  if (prefer_vk) {
+    uint32_t canonical_scan = 0;
+    bool canonical_extended = false;
+    if (crossdesk::LookupWindowsKeyMetadataFromVk(key_code, &canonical_scan,
+                                                  &canonical_extended)) {
+      resolved_scan_code = static_cast<UINT>(canonical_scan & 0xFF) |
+                           (canonical_extended ? 0xE000u : 0u);
+    } else {
+      resolved_scan_code =
+          MapVirtualKeyW(static_cast<UINT>(key_code), MAPVK_VK_TO_VSC_EX);
+    }
+  } else {
+    if (scan_code == 0) {
+      crossdesk::LookupWindowsKeyMetadataFromVk(key_code, &scan_code, &extended);
+    }
+    resolved_scan_code =
+        scan_code != 0
+            ? static_cast<UINT>(scan_code & 0xFF) | (extended ? 0xE000u : 0u)
+            : MapVirtualKeyW(static_cast<UINT>(key_code), MAPVK_VK_TO_VSC_EX);
+  }
 
   if (scan_code != 0 && !prefer_vk) {
     input.ki.wVk = 0;

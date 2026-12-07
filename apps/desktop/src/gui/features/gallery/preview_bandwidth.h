@@ -32,6 +32,20 @@ struct PreviewBandwidthDemand {
     const int demand = (rates.maximum_bps * 5 / 4 + 49'999) / 50'000 * 50'000;
     return std::clamp(demand, 150'000, 100'000'000);
   }
+
+  static PreviewBandwidthDemand ForStream(int width, int height, int fps,
+                                          MiniRtcVideoQuality quality,
+                                          bool foreground,
+                                          int target_bitrate_bps = 0) {
+    const int auto_bps = Estimate(width, height, fps, quality);
+    if (target_bitrate_bps <= 0) {
+      return {auto_bps, foreground};
+    }
+    const int clamped_target =
+        std::clamp(target_bitrate_bps, 150'000, 100'000'000);
+    return {foreground ? clamped_target : std::min(auto_bps, clamped_target),
+            foreground};
+  }
 };
 
 inline std::vector<int> AllocatePreviewBandwidth(

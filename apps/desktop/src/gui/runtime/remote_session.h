@@ -278,6 +278,7 @@ struct RemoteSession {
   // come from the user's video settings menu.
   uint32_t initial_video_settings_request_ = 0;
   bool video_settings_supported_ = false;
+  bool video_target_bitrate_supported_ = false;
   VideoSettings applied_video_settings_ = kDefaultVideoSettings;
   bool video_settings_pending_ = false;
   bool video_settings_failed_ = false;

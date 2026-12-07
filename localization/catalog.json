@@ -17443,6 +17443,20 @@
       "pt-BR": "Copiar para este dispositivo",
       "tr": "Bu cihaza kopyala",
       "he": "העתקה למכשיר זה"
+    },
+    "目标码率": {
+      "zh-Hans": "目标码率",
+      "en": "Target bitrate",
+      "ru": "Целевой битрейт",
+      "zh-Hant": "目標碼率",
+      "ja": "目標ビットレート",
+      "ko": "목표 비트레이트",
+      "de": "Ziel-Bitrate",
+      "fr": "Débit cible",
+      "es": "Tasa de bits objetivo",
+      "pt-BR": "Taxa de bits alvo",
+      "tr": "Hedef bit hızı",
+      "he": "קצב סיביות יעד"
     }
   },
   "desktop": {
@@ -17831,7 +17845,8 @@
     "stream_other_controllers": "其他控制端正在使用此设备",
     "stream_requesting_lock": "正在请求锁屏…",
     "stream_lock_unconfirmed": "未能确认锁屏，连接已保留。",
-    "tray_service_stop_error": "无法确认 CrossDesk 服务已停止，远程访问可能仍然可用。"
+    "tray_service_stop_error": "无法确认 CrossDesk 服务已停止，远程访问可能仍然可用。",
+    "video_target_bitrate": "目标码率"
   },
   "slint": [
     "此端口已被占用，",
@@ -18914,7 +18929,8 @@
       "剩余 {0} 次",
       "到期或次数用完后失效，可随时撤销。",
       "控制端",
-      "被控端"
+      "被控端",
+      "目标码率"
     ],
     "android": [
       "切换应用时进入画中画",
